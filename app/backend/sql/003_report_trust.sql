@@ -29,3 +29,7 @@ CREATE TABLE IF NOT EXISTS public.report_review_labels (
 );
 CREATE INDEX IF NOT EXISTS idx_report_review_labels_report ON public.report_review_labels(report_id, decided_at DESC);
 -- This table records the administrator's decision, not an objective ground-truth smoking event.
+
+-- Geography casting must have its own GIST index for meter-based ST_DWithin.
+CREATE INDEX IF NOT EXISTS idx_reports_location_geog
+ON public.reports USING GIST ((location::geography));
