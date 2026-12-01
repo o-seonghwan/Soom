@@ -47,13 +47,21 @@ def evaluate_report(report, neighbors=(), history=(), behavior=(), settings=SETT
     # only with >= min_spatiotemporal_points including itself; matches with distinct
     # self-asserted tokens are corroborating signals, NOT verified independent users.
     unique={n.get("reporterTokenHash") for n in matches if n.get("reporterTokenHash") and n.get("reporterTokenHash")!=token}
-    if not matches:
-        cross=50;reasons["spatiotemporal"]="30m·10분 내 교차 신고 없음: 단독 신고이며 허위 근거가 아님"
+    # ST-DBSCAN applies a joint spatial AND temporal neighborhood.
+    # PostGIS performs the indexed candidate prefilter, then the clustering below
+    # expands dense neighborhoods. Identity tokens are self-asserted, not verified.
+    from report_st_dbscan import st_dbscan
+    cluster_points=[report]+matches
+    labels=st_dbscan(cluster_points,settings.nearby_radius_m,
+                     settings.nearby_window_seconds,settings.min_spatiotemporal_points)
+    cluster_size=sum(label==labels[0] for label in labels) if labels[0]>=0 else 1
+    if cluster_size<settings.min_spatiotemporal_points:
+        cross=50;reasons["spatiotemporal"]="30m·10분 내 ST-DBSCAN 군집 미형성; 단독 신고는 허위 근거가 아님"
     elif not unique or not token:
-        cross=50;reasons["spatiotemporal"]=f"시공간 근접 신고 {len(matches)}건, 독립 신고자 검증 불가(중립)"
+        cross=50;reasons["spatiotemporal"]=f"ST-DBSCAN 군집 {cluster_size}건, 독립 신고자 확인 불가(중립)"
     else:
         cross=clamp(65+min(3,len(unique))*10)
-        reasons["spatiotemporal"]=f"30m·10분 시공간 군집: 독립 확인되지 않은 서로 다른 기기 식별자 {len(unique)}개; 검증된 신원 아님"
+        reasons["spatiotemporal"]=f"ST-DBSCAN 군집 {cluster_size}건, 서로 다른 가명 브라우저 식별자 {len(unique)}개(실제 독립 사용자 인증 아님)"
     if not token:
         hist=50;reasons["history"]="익명 신고: 이력 연결 불가(중립)"
     else:
@@ -69,7 +77,10 @@ def evaluate_report(report, neighbors=(), history=(), behavior=(), settings=SETT
     # IsolationForest can only be fitted when there is enough observed behavior.
     # Otherwise, keep a neutral score rather than manufacturing anomalies.
     anomaly=50
-    if len(behavior)>=settings.min_anomaly_samples:
+    if report.get("anomalyScore") is not None:
+        anomaly=clamp(report["anomalyScore"])
+        reasons["anomaly"]="실제 익명화된 신고 행동 표본 기반 Isolation Forest 정상도(확률 아님)"
+    elif len(behavior)>=settings.min_anomaly_samples:
         try:
             from sklearn.ensemble import IsolationForest
             import numpy as np
