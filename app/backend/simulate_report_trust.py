@@ -24,7 +24,7 @@ def run():
     results=[]
     for name,r in cases:
         peers=[b,c] if name=="corroborated" else []
-        result=evaluate_report(r,peers)
+        result=evaluate_report(r,peers,provenance="simulation")
         results.append({"case":name,"score":result["score"],
            "recommendation":result["recommendation"],"components":result["components"],
            "source":"simulation_only","is_ground_truth":False})
