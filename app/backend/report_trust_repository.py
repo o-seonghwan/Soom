@@ -31,7 +31,7 @@ def _get_context(cur, report_ids):
                e.gps_accuracy_m,ST_Y(e.reporter_location),
                ST_X(e.reporter_location),e.reporter_token_hash
         FROM public.reports r LEFT JOIN public.report_evidence e ON e.report_id=r.id
-        WHERE r.id = ANY(%s)
+        WHERE r.id = ANY(%s::uuid[])
     """, (report_ids,))
     base={}
     for row in cur.fetchall():
@@ -48,7 +48,7 @@ def _get_context(cur, report_ids):
       SELECT a.id,b.id
       FROM public.reports a
       JOIN public.reports b ON a.id<>b.id
-       AND a.id=ANY(%s)
+       AND a.id=ANY(%s::uuid[])
        AND b.observed_at BETWEEN
            a.observed_at - (%s * INTERVAL '1 second')
            AND a.observed_at + (%s * INTERVAL '1 second')
@@ -60,14 +60,14 @@ def _get_context(cur, report_ids):
     for aid,bid in cur.fetchall():
         a,b=str(aid),str(bid)
         edges.setdefault(a,[]).append(b)
-        peer_ids.add(bid)
-    missing=list(peer_ids-set(report_ids))
+        peer_ids.add(str(bid))
+    missing=list(peer_ids-{str(value) for value in report_ids})
     if missing:
         cur.execute("""
           SELECT r.id,ST_Y(r.location),ST_X(r.location),r.observed_at,
                  e.reporter_token_hash
           FROM public.reports r LEFT JOIN public.report_evidence e ON e.report_id=r.id
-          WHERE r.id=ANY(%s)
+          WHERE r.id=ANY(%s::uuid[])
         """,(missing,))
         for rid,lat,lng,observed,token in cur.fetchall():
             base[str(rid)]={"id":str(rid),"location":[lat,lng],
