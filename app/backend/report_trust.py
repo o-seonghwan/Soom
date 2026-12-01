@@ -17,7 +17,7 @@ def recommendation(score, settings=SETTINGS):
     if score >= settings.review_threshold: return "additional_review"
     return "priority_review"
 
-def evaluate_report(report, neighbors=(), history=(), behavior=(), settings=SETTINGS):
+def evaluate_report(report, neighbors=(), history=(), behavior=(), settings=SETTINGS, provenance="production"):
     """Data mapping: id,location,observedAt,createdAt,gpsAccuracyM,reporterLocation,reporterTokenHash.
     Neighbors are prefiltered in PostGIS; ST-DBSCAN expands in space AND time.
     Unknown measurements score neutrally, not as evidence of misconduct.
@@ -110,4 +110,4 @@ def evaluate_report(report, neighbors=(), history=(), behavior=(), settings=SETT
     score=round(sum(components[k]*settings.weights[k] for k in settings.weights),2)
     return {"score":score,"recommendation":recommendation(score,settings),
         "components":components,"reasons":reasons,"methodVersion":settings.version,
-        "provenance":"production","advisoryOnly":True}
+        "provenance":provenance,"advisoryOnly":True}
