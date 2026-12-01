@@ -23,11 +23,11 @@ class ReportTrustSimulationTests(unittest.TestCase):
         self.assertEqual(SETTINGS.weights["spatiotemporal"],.30)
 
     def test_no_corrob_does_not_mean_false(self):
-        r=evaluate_report(report(token=None))
+        r=evaluate_report(report(token=None),provenance="simulation")
         self.assertEqual(r["components"]["spatiotemporal"],50)
         self.assertEqual(r["components"]["history"],50)
         self.assertEqual(r["recommendation"],"additional_review")
-        self.assertEqual(r["provenance"],"production")  # Only engine provenance; test fixtures are synthetic.
+        self.assertEqual(r["provenance"],"simulation")
         self.assertIn("단독",r["reasons"]["spatiotemporal"])
 
     def test_old_report_remains_neutral(self):
