@@ -31,6 +31,10 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m compileall -q app/backend notebooks/02_preprocessing notebooks/03_modeling
+      - name: Test synthetic report trust assessments (no production DB)
+        run: |
+          python -m unittest discover -s app/backend -p "test_report_trust.py" -v
+          python app/backend/simulate_report_trust.py
       - name: Test risk model CSV and 21m decay bands
         run: python -m unittest discover -s app/backend -p "test_model_risk_integration.py" -v
       - name: Install B2G geographic test dependencies
