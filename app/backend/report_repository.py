@@ -220,4 +220,4 @@ def update_report_review(
             )
             save_review_label(cur, report_id, review.status, reviewer_username, review.reviewNote)
 
-    return result
+    return assess_admin_reports([result])[0]
