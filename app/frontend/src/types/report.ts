@@ -13,6 +13,9 @@ export interface ReportRequest {
   type: ReportType;
   observedAt: string;
   description: string;
+  gpsAccuracyM?: number;
+  reporterLocation?: Coordinate;
+  reporterToken?: string;
 }
 
 // 저장된 제보
