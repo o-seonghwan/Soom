@@ -36,6 +36,9 @@ export default function ReportForm({
   const [observedAt, setObservedAt] =
     useState(getLocalDateTime);
   const [description, setDescription] = useState("");
+  const [shareGps, setShareGps] = useState(false);
+  const [linkHistory, setLinkHistory] = useState(false);
+
 
   async function handleSubmit(
     event: React.FormEvent<HTMLFormElement>
@@ -57,7 +60,35 @@ export default function ReportForm({
       return;
     }
 
+    let optionalGps: { gpsAccuracyM?: number; reporterLocation?: Coordinate } = {};
+    if (shareGps && navigator.geolocation) {
+      try {
+        const position = await new Promise<GeolocationPosition>((resolve, reject) =>
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true, timeout: 8000, maximumAge: 5000,
+          })
+        );
+        optionalGps = {
+          gpsAccuracyM: position.coords.accuracy,
+          reporterLocation: [position.coords.latitude, position.coords.longitude],
+        };
+      } catch {
+        // GPS evidence is optional; a permission denial does not block reporting.
+      }
+    }
+    let reporterToken: string | undefined;
+    if (linkHistory) {
+      const key = "soom_reporter_pseudonym_v1";
+      reporterToken = localStorage.getItem(key) ?? undefined;
+      if (!reporterToken) {
+        reporterToken = crypto.randomUUID();
+        localStorage.setItem(key, reporterToken);
+      }
+    }
+
     const success = await onSubmit({
+      ...optionalGps,
+      ...(reporterToken ? { reporterToken } : {}),
       location,
       type,
       observedAt: date.toISOString(),
@@ -173,6 +204,19 @@ export default function ReportForm({
           {description.length}/300
         </p>
       </div>
+
+      <section className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
+        <p className="text-xs font-semibold text-slate-700">신고 검증용 추가 정보 (선택)</p>
+        <label className="flex items-start gap-2 text-xs text-slate-600">
+          <input type="checkbox" checked={shareGps} onChange={e => setShareGps(e.target.checked)} />
+          <span>등록 시 GPS 정확도와 현재 위치를 검증용으로 제공 (별도 위치 권한 요청, 관리자 외 비공개)</span>
+        </label>
+        <label className="flex items-start gap-2 text-xs text-slate-600">
+          <input type="checkbox" checked={linkHistory} onChange={e => setLinkHistory(e.target.checked)} />
+          <span>이 브라우저의 가명 식별자를 재사용해 이전 제보 이력과 연결 (신원 확인 아님)</span>
+        </label>
+        <p className="text-[11px] text-slate-500">선택하지 않아도 신고할 수 있습니다. 미제공 정보는 허위 신고 근거로 사용하지 않습니다.</p>
+      </section>
 
       {/* 버튼 */}
       <div className="flex gap-2">
