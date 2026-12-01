@@ -6,6 +6,7 @@ from psycopg.types.json import Jsonb
 from db import get_connection
 from report_trust import evaluate_report, distance_m
 from report_trust_config import SETTINGS
+from report_behavior import behavior_anomaly_scores
 
 def token_digest(token):
     return hashlib.sha256(token.encode("utf-8")).hexdigest() if token else None
@@ -93,6 +94,16 @@ def assess_admin_reports(reports):
     with get_connection() as conn:
       with conn.cursor() as cur:
         base,edges,histories=_get_context(cur,ids)
+        # Train only from real submitted opt-in browser histories. One fit per request.
+        # This is bounded to prevent untrusted report traffic from causing an OOM.
+        cur.execute("""
+          SELECT r.id,e.reporter_token_hash,ST_Y(r.location),ST_X(r.location),r.created_at
+          FROM public.reports r JOIN public.report_evidence e ON e.report_id=r.id
+          WHERE e.reporter_token_hash IS NOT NULL
+            AND r.created_at >= NOW() - INTERVAL '30 days'
+          ORDER BY r.created_at DESC LIMIT 5000
+        """)
+        anomaly_by_report=behavior_anomaly_scores(cur.fetchall())
         for report in reports:
             rid=report["id"]; data=base[rid]; token=data.get("reporterTokenHash")
             peers=[base[x] for x in edges.get(rid,[]) if x in base]
@@ -100,6 +111,8 @@ def assess_admin_reports(reports):
             history=list(histories.get(token,[])) if token else []
             if data.get("status") in ("verified","rejected") and data.get("status") in history:
                 history.remove(data["status"])
+            if rid in anomaly_by_report and token:
+                data["anomalyScore"]=anomaly_by_report[rid]
             assessment=evaluate_report(data,peers,history,behavior=())
             report["assessment"]=assessment
             cur.execute("""
