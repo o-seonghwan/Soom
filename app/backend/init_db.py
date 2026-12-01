@@ -21,6 +21,9 @@ EXPECTED_TABLES = {
     "risk_snapshots",
     "risk_locations",
     "risk_edge_scores",
+    "report_evidence",
+    "report_assessments",
+    "report_review_labels",
 }
 
 
@@ -46,11 +49,13 @@ def initialize_database():
         encoding="utf-8"
     )
     admin_schema_sql = (BASE_DIR / "sql" / "002_admin_accounts.sql").read_text(encoding="utf-8")
+    trust_schema_sql = (BASE_DIR / "sql" / "003_report_trust.sql").read_text(encoding="utf-8")
 
     # 전체 스키마를 하나의 트랜잭션으로 실행
     with get_connection() as conn:
         conn.execute(schema_sql)
         conn.execute(admin_schema_sql)
+        conn.execute(trust_schema_sql)
 
     # 생성 결과 확인
     with get_connection() as conn:
