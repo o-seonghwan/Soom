@@ -571,6 +571,7 @@ def review_report(
         updated = update_report_review(
             report_id=report_id,
             review=review,
+            reviewer_username=admin_username,
         )
 
     except psycopg.Error as error:
