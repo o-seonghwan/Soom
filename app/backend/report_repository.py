@@ -3,6 +3,7 @@ from uuid import UUID
 
 from db import get_connection
 from report_schemas import ReportCreate, ReportReview
+from report_trust_repository import store_evidence, assess_admin_reports, save_review_label
 
 
 # =========================================
@@ -95,6 +96,7 @@ def insert_report(report: ReportCreate):
                 )
 
             result = row_to_report(row)
+            store_evidence(cur, row[0], report)
 
     return result
 
@@ -163,10 +165,10 @@ def select_admin_reports(limit=500):
             cur.execute(sql, (limit,))
             rows = cur.fetchall()
 
-    return [
+    return assess_admin_reports([
         row_to_report(row, include_review=True)
         for row in rows
-    ]
+    ])
 
 
 # =========================================
@@ -176,6 +178,7 @@ def select_admin_reports(limit=500):
 def update_report_review(
     report_id: UUID,
     review: ReportReview,
+    reviewer_username: str = "unknown",
 ):
     """
     승인 또는 반려 결과를 DB에 저장.
@@ -215,5 +218,6 @@ def update_report_review(
                 row,
                 include_review=True,
             )
+            save_review_label(cur, report_id, review.status, reviewer_username, review.reviewNote)
 
-    return result
+    return assess_admin_reports([result])[0]

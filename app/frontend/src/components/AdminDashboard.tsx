@@ -11,9 +11,32 @@ const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ??
   "http://localhost:8000";
 
+type ReportAssessment = {
+  score: number;
+  recommendation: "approve_recommended" | "additional_review" | "priority_review";
+  components: Record<"location" | "spatiotemporal" | "history" | "anomaly" | "timeliness", number>;
+  reasons: Record<string, string>;
+  methodVersion: string;
+  provenance: "production" | "simulation";
+  advisoryOnly: boolean;
+};
+
 type AdminReport = Report & {
   reviewedAt?: string | null;
   reviewNote?: string | null;
+  assessment?: ReportAssessment | null;
+};
+const componentLabels: Record<keyof ReportAssessment["components"], string> = {
+  location: "위치 정보 신뢰성 (25%)",
+  spatiotemporal: "시공간 교차 검증 (30%)",
+  history: "사용자 신고 이력 (15%)",
+  anomaly: "이상치 정상도 (20%)",
+  timeliness: "신고 시간 적절성 (10%)",
+};
+const recommendationLabels: Record<ReportAssessment["recommendation"], string> = {
+  approve_recommended: "승인 권장",
+  additional_review: "추가 검토",
+  priority_review: "집중 검토",
 };
 
 type ReviewStatus = "verified" | "rejected";
@@ -685,6 +708,27 @@ export default function AdminDashboard({
               {report.description ||
                 "설명 없음"}
             </p>
+
+            {report.assessment && (
+              <section className="mt-3 rounded-lg border border-teal-200 bg-teal-50/50 p-3" aria-label="신고 신뢰도 평가">
+                <div className="flex items-center justify-between gap-2">
+                  <strong className="text-sm text-teal-900">신고 검토 보조 점수: {report.assessment.score.toFixed(1)} / 100</strong>
+                  <span className="rounded bg-white px-2 py-1 text-xs font-bold text-teal-900">{recommendationLabels[report.assessment.recommendation]}</span>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-600">자동 승인·반려가 아닌 참고 점수입니다. 점수는 실제 흡연 여부의 확률이 아닙니다.</p>
+                <div className="mt-2 space-y-2">
+                  {(Object.keys(componentLabels) as Array<keyof ReportAssessment["components"]>).map(key => (
+                    <div key={key} className="rounded border border-slate-100 bg-white p-2">
+                      <div className="flex justify-between gap-2 text-xs font-semibold">
+                        <span>{componentLabels[key]}</span><span>{report.assessment!.components[key].toFixed(1)}점</span>
+                      </div>
+                      <p className="mt-1 text-[11px] text-slate-600">{report.assessment!.reasons[key]}</p>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-2 text-[11px] text-slate-500">평가 버전: {report.assessment.methodVersion} · 데이터: {report.assessment.provenance === "production" ? "실제 신고(미검증 증거 포함)" : "시뮬레이션"}</p>
+              </section>
+            )}
 
             <button
               type="button"

@@ -53,6 +53,20 @@ class ReportCreate(BaseModel):
         max_length=2000,
     )
 
+    # Optional evidence; old clients remain compatible.
+    gpsAccuracyM: float | None = Field(default=None, ge=0, le=100000)
+    reporterLocation: Coordinate | None = None
+    # Untrusted pseudonymous browser identifier, not a verified identity.
+    reporterToken: str | None = Field(default=None, min_length=16, max_length=128)
+
+    @field_validator("reporterLocation")
+    @classmethod
+    def validate_reporter_location(cls, value):
+        if value is not None and not (-90 <= value[0] <= 90 and -180 <= value[1] <= 180):
+            raise ValueError("신고자 위치 좌표가 올바르지 않습니다.")
+        return value
+
+
     @field_validator("location")
     @classmethod
     def validate_location(cls, value):
@@ -121,5 +135,6 @@ class ReportReview(BaseModel):
 # =========================================
 
 class AdminReportResponse(ReportResponse):
+    assessment: dict | None = None
     reviewedAt: datetime | None = None
     reviewNote: str | None = None
